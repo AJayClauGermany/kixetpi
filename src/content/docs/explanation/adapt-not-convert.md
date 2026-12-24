@@ -46,7 +46,7 @@ Two rules follow from this table:
 
 ## Nix is not NixOS
 
-Nix is a package manager that can run beside an existing Linux distribution. NixOS is a separate distribution built around Nix, where the whole system, including the kernel and services, comes from Nix configuration. KixetPi uses only Nix and optional standalone Home Manager configuration. The Nixpkgs branch name `nixos-26.05` is just the name of a stable package set; using it does not turn the Pi into NixOS.
+Nix is a package manager that can run beside an existing Linux distribution. NixOS is a separate distribution built around Nix, where the whole system, including the kernel and services, comes from Nix configuration. KixetPi uses only Nix and optional standalone Home Manager configuration. The Nixpkgs branch name `nixos-26.11` is just the name of a stable package set; using it does not turn the Pi into NixOS.
 
 ## Why the stages come in this order
 

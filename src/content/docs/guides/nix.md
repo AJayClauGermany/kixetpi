@@ -80,7 +80,7 @@ sudo apt install ca-certificates curl xz-utils
 
 ### Download and inspect
 
-This example uses Nix 2.35.6, the latest patch release of the series reviewed for this draft. It includes the 2.35.3 security fixes, among them a multi-user installer fix for store-object ownership; do not use 2.35.2 or earlier from this series. Nix 2.36.0 was released in November 2026 and is what the live installer currently downloads. Check the [official release listing](https://releases.nixos.org/?prefix=nix/) and [Versions and sources](/kixetpi/reference/versions/) before use, and select a newer supported patch release when needed. Read the manual for the version you install; the links on this page target the [2.35 manual](https://nix.dev/manual/nix/2.35/). If that archive already exists in `~/kixetpi-installers`, stop and inspect it instead of overwriting your earlier copy.
+This example uses Nix 2.35.6, the latest patch release of the series reviewed for this draft. It includes the 2.35.3 security fixes, among them a multi-user installer fix for store-object ownership; do not use 2.35.2 or earlier from this series. Nix 2.36.0 was released in November 2026 and the live installer now downloads 2.36.1. Check the [official release listing](https://releases.nixos.org/?prefix=nix/) and [Versions and sources](/kixetpi/reference/versions/) before use, and select a newer supported patch release when needed. Read the manual for the version you install; the links on this page target the [2.35 manual](https://nix.dev/manual/nix/2.35/). If that archive already exists in `~/kixetpi-installers`, stop and inspect it instead of overwriting your earlier copy.
 
 In the same terminal session, download the versioned archive without executing it:
 
@@ -139,6 +139,8 @@ Do not overwrite an existing `/etc/nix/nix.conf`, disable signature checks, add 
 ./install --daemon
 ```
 
+The installer explains its plan, asks four yes/no questions, and finally waits for Enter. The step that updates the default channel can show `unpacking 1 channels...` for several minutes without other output; let it finish.
+
 `--daemon` is required: on Linux, this script still defaults to a single-user installation. The installer also adds a root `nixpkgs-unstable` channel by default. A channel is an older way of subscribing to a package set; this guide uses flakes instead and does not use it. The installer's `--no-channel-add` option skips it, but that variation has not been tested here. Do not add `--yes`, which accepts every installer prompt without review.
 
 The daemon is a privileged background service that manages the shared store using separate build accounts. Permission to use it is not the same as being a `trusted-users` member; that setting grants capabilities that should be treated as root-equivalent.
@@ -184,6 +186,8 @@ Verify that your ordinary account can reach the daemon before building a configu
 nix store info --store daemon
 ```
 
+Expect a version number and `Trusted: 0`, which means your account has no special trust in the daemon. That is what you want. The message `ignoring the client-specified setting 'store', because it is a restricted setting` is normal for the same reason.
+
 If access is denied, inspect the installer's daemon configuration and its `allowed-users` setting. Permission to connect is distinct from the powerful `trusted-users` setting. Do not fix access by granting extra daemon trust.
 
 **Reference:** [Nix store connectivity check](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-store-info.html) and [daemon allowed users](https://nix.dev/manual/nix/2.35/command-ref/conf-file.html#conf-allowed-users).
@@ -192,7 +196,7 @@ If access is denied, inspect the installer's daemon configuration and its `allow
 
 [Home Manager](https://nix-community.github.io/home-manager/) can run standalone on a non-NixOS distribution. It is optional community software on top of Nix, with its own release and update cycle.
 
-The example pairs Nixpkgs `nixos-26.05` with Home Manager `release-26.05`. NixOS 26.05 reaches end of support on 31 December 2026; plan to move both inputs to the 26.11 branches once they exist, after reading their release notes. The name of the Nixpkgs branch does not turn the host into NixOS. Before first use, confirm that both release branches exist and remain maintained. For a newer release, update both together after reading their release notes; do not mix a stable Home Manager release with an arbitrary development Nixpkgs branch.
+The example pairs Nixpkgs `nixos-26.11` with Home Manager `release-26.11`. NixOS 26.11 is supported until 30 June 2027; 26.05 support ends on 31 December 2026. If you already use the 26.05 branches, follow [Input updates](#input-updates) to move. The name of the Nixpkgs branch does not turn the host into NixOS. Before first use, confirm that both release branches exist and remain maintained. For a newer release, update both together after reading their release notes; do not mix a stable Home Manager release with an arbitrary development Nixpkgs branch.
 
 Create a new configuration directory, or stop and back up any existing Home Manager configuration:
 
@@ -209,9 +213,9 @@ Use your editor to create these two files in a plain directory, not a Git reposi
   description = "User packages on Raspberry Pi OS";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -231,7 +235,7 @@ Use your editor to create these two files in a plain directory, not a Git reposi
 {
   home.username = "YOUR_USER";
   home.homeDirectory = "/home/YOUR_USER";
-  home.stateVersion = "26.05";
+  home.stateVersion = "26.11";
 
   home.packages = with pkgs; [
     jq
@@ -268,7 +272,7 @@ cd ~/.config/home-manager
 nix build .#homeConfigurations.pi.activationPackage --dry-run
 ```
 
-Expect some small local builds for the generated home environment, even when package binaries come from the cache. A long list of compilers or large application builds is a reason to stop on a small Pi. The dry run still evaluates the configuration and does not predict peak memory usage.
+Expect some small local builds for the generated home environment, even when package binaries come from the cache. In the [virtual-machine trial](/kixetpi/reference/pi-os-vm-trial/) this example needed about 20 small builds, and about 165 downloads (170-240 MB, 850 MB unpacked). A long list of compilers or large application builds is a reason to stop on a small Pi. The dry run still evaluates the configuration and does not predict peak memory usage.
 
 **Reference:** [Nix build dry runs](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-build.html#opt-dry-run) and [Home Manager activation package](https://nix-community.github.io/home-manager/internals/activation.html).
 
@@ -290,11 +294,11 @@ cd ~/.config/home-manager
 ./result/activate
 ```
 
-This sets up Home Manager from the version recorded in `flake.lock`, rather than downloading a separate installer whose version can change. It creates links, applies declared user settings, and records your first generation. Home Manager's own standalone instructions use `nix run home-manager/release-26.05 -- init --switch` instead; this guide builds and activates in separate steps so you can review the build first.
+This sets up Home Manager from the version recorded in `flake.lock`, rather than downloading a separate installer whose version can change. It creates links, applies declared user settings, and records your first generation. Home Manager's own standalone instructions use `nix run home-manager/release-26.11 -- init --switch` instead; this guide builds and activates in separate steps so you can review the build first.
 
 This example does not manage your shell configuration or change your login shell.
 
-**Reference:** [Home Manager activation modes](https://nix-community.github.io/home-manager/internals/activation.html) and [26.05 activation/profile implementation](https://github.com/nix-community/home-manager/blob/release-26.05/modules/home-environment.nix).
+**Reference:** [Home Manager activation modes](https://nix-community.github.io/home-manager/internals/activation.html) and [26.11 activation/profile implementation](https://github.com/nix-community/home-manager/blob/release-26.11/modules/home-environment.nix).
 
 Back up and review `~/.profile`, then add this block once; do not replace the file. If your shell reads a different login file, follow [Home Manager's standalone shell instructions](https://nix-community.github.io/home-manager/installation/standalone.html) instead. To undo this edit, remove only the block you added:
 
@@ -320,7 +324,7 @@ jq --version
 rg --version
 ```
 
-Confirm the selected executables are from your Nix user environment. If APT also installed one of these tools, `type -a` will show both. Removing the Home Manager package can make the APT version run again. The order of directories in `PATH` selects which executable runs. It does not isolate the programs, and APT does not track Nix packages.
+Confirm the selected executables are from your Nix user environment. Home Manager also installs its own `man`, which then runs instead of the Pi's; it still finds the Pi's manual pages. If APT also installed one of these tools, `type -a` will show both. Removing the Home Manager package can make the APT version run again. The order of directories in `PATH` selects which executable runs. It does not isolate the programs, and APT does not track Nix packages.
 
 **Reference:** [Home Manager generations](https://nix-community.github.io/home-manager/usage/rollbacks.html), [standalone configuration](https://nix-community.github.io/home-manager/usage/configuration.html).
 
@@ -337,9 +341,9 @@ cd ~/.config/home-manager
 home-manager build --flake .#pi
 ```
 
-**Reference:** [Home Manager build and activation](https://nix-community.github.io/home-manager/usage/configuration.html) and [26.05 build implementation](https://github.com/nix-community/home-manager/blob/release-26.05/home-manager/home-manager).
+**Reference:** [Home Manager build and activation](https://nix-community.github.io/home-manager/usage/configuration.html) and [26.11 build implementation](https://github.com/nix-community/home-manager/blob/release-26.11/home-manager/home-manager).
 
-Only after a successful build and review, switch without sudo:
+A message about unread news items is normal; `home-manager news` shows them. Only after a successful build and review, switch without sudo:
 
 ```sh title="Pi user: switch to the new home generation"
 cd ~/.config/home-manager
@@ -348,9 +352,11 @@ home-manager switch --flake .#pi
 
 This changes the active user environment. It does not delete old generations, package data in your home directory, APT packages, or every copy of a package in the Nix store. Do not mix `nix-env` or `nix profile install` with this declarative package set; packages managed through another profile can remain after removal from `home.nix`.
 
-**Reference:** [Home Manager standalone flakes](https://nix-community.github.io/home-manager/nix-flakes/standalone.html), [rollbacks](https://nix-community.github.io/home-manager/usage/rollbacks.html), and [profile installation in 26.05](https://github.com/nix-community/home-manager/blob/release-26.05/modules/home-environment.nix).
+**Reference:** [Home Manager standalone flakes](https://nix-community.github.io/home-manager/nix-flakes/standalone.html), [rollbacks](https://nix-community.github.io/home-manager/usage/rollbacks.html), and [profile installation in 26.11](https://github.com/nix-community/home-manager/blob/release-26.11/modules/home-environment.nix).
 
 ### Input updates
+
+To move to a newer release, first read its [Home Manager release notes](https://nix-community.github.io/home-manager/release-notes/rl-2611.html). Then change both branch names in `flake.nix` together, and leave `home.stateVersion` as it is.
 
 Before updating packages, back up `flake.nix`, `home.nix`, and `flake.lock`, and retain the current generation for recovery. Then keep a comparison copy of the lock file and update the inputs deliberately:
 
@@ -376,13 +382,13 @@ A pinned revision stays old until you update it. APT does not update Nix-provide
 
 ### Rollback
 
-Inspect `home-manager generations` first. Use this command without sudo only when the preceding retained generation is the known-good one you want. Rollback does not restore arbitrary user data or undo every activation-script action:
+Inspect `home-manager generations` first; `(current)` marks the active one. Activating an unchanged build does not add a generation, so the preceding one can be older than you expect. Use this command without sudo only when the preceding retained generation is the known-good one you want. Rollback does not restore arbitrary user data or undo every activation-script action:
 
 ```sh title="Pi user: return to the preceding generation"
 home-manager switch --rollback
 ```
 
-**Reference:** [Home Manager rollback instructions](https://nix-community.github.io/home-manager/usage/rollbacks.html) and [26.05 switch implementation](https://github.com/nix-community/home-manager/blob/release-26.05/home-manager/home-manager).
+**Reference:** [Home Manager rollback instructions](https://nix-community.github.io/home-manager/usage/rollbacks.html) and [26.11 switch implementation](https://github.com/nix-community/home-manager/blob/release-26.11/home-manager/home-manager).
 
 `home-manager generations` prints one line per generation, such as `2026-11-20 10:15 : id 3 -> /nix/store/...-home-manager-generation`. To return to a specific older generation, copy its `/nix/store/...` path and run the `activate` script inside it. This also avoids assuming a failed activation made a new generation current:
 
@@ -402,7 +408,7 @@ To free more, first remove generations you no longer need. For example, `home-ma
 
 Avoid `nix-collect-garbage -d` during the walkthrough, especially with sudo, which can affect profiles beyond your own. Removing old generations and their store objects removes local rollback options. Keep both configuration backups and retained generations until you have tested the new environment.
 
-**Reference:** [Home Manager generation management](https://github.com/nix-community/home-manager/blob/release-26.05/home-manager/home-manager) and [Nix garbage collection](https://nix.dev/manual/nix/2.35/command-ref/nix-collect-garbage.html).
+**Reference:** [Home Manager generation management](https://github.com/nix-community/home-manager/blob/release-26.11/home-manager/home-manager) and [Nix garbage collection](https://nix.dev/manual/nix/2.35/command-ref/nix-collect-garbage.html).
 
 ## Troubleshooting and opting out
 
@@ -425,7 +431,7 @@ Before opting out, back up the configuration, record the active generation's sto
 
 This removes the declared tools from the active environment, not generation records or old store objects.
 
-Do not assume `home-manager uninstall` works unchanged for this flake-only setup. In version 26.05, the uninstall command looks for a non-flake configuration. It may require a Home Manager channel that this guide never created.
+Do not assume `home-manager uninstall` works unchanged for this flake-only setup. In version 26.11, the uninstall command looks for a non-flake configuration. It may require a Home Manager channel that this guide never created.
 
 If you have expanded the configuration beyond these packages, follow that version's removal guidance and plan how to migrate managed files or services. Remove only the shell initialization block you added if it is no longer needed.
 
@@ -443,7 +449,7 @@ If those checks fail, the first three stages remain usable without this layer. R
 
 ## Sources and review status
 
-Reviewed against upstream sources on 22 November 2026 (previously 28 September 2026): the pin moved from 2.35.2 to 2.35.6 for security fixes, and manual links now target the matching 2.35 manual. The example configuration and commands remain untested on Raspberry Pi hardware; the first lock file must be generated and validated during that test.
+Reviewed against upstream sources on 22 November 2026 (previously 28 September 2026): the pin moved from 2.35.2 to 2.35.6 for security fixes, and manual links now target the matching 2.35 manual. On 24 December 2026 the example moved from the 26.05 to the 26.11 branches, and this stage was run with both in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/) running Raspberry Pi OS Lite. The example configuration and commands remain untested on Raspberry Pi hardware; the first lock file must be generated and validated during that test.
 
 For ordinary shell and file operations, use the Pi's installed `man bash`, `man mkdir`, `man mktemp`, `man sha256sum`, `man nano`, and `man du` manuals. The [Debian manual index](https://manpages.debian.org/trixie/index.html) is an online alternative.
 
@@ -455,5 +461,5 @@ For ordinary shell and file operations, use the Pi's installed `man bash`, `man 
 - [Nix store connectivity check](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-store-info.html).
 - [Nix flakes and lock files](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-flake.html) and [garbage collection](https://nix.dev/manual/nix/2.35/command-ref/nix-collect-garbage.html).
 - [Home Manager manual](https://nix-community.github.io/home-manager/), including standalone installation, flakes, generations, and `home.stateVersion`.
-- [Home Manager rollback instructions](https://nix-community.github.io/home-manager/usage/rollbacks.html) and [26.05 command implementation](https://github.com/nix-community/home-manager/blob/release-26.05/home-manager/home-manager).
+- [Home Manager rollback instructions](https://nix-community.github.io/home-manager/usage/rollbacks.html) and [26.11 command implementation](https://github.com/nix-community/home-manager/blob/release-26.11/home-manager/home-manager).
 - [Home Manager release branches](https://github.com/nix-community/home-manager/branches) and [Nixpkgs repository](https://github.com/NixOS/nixpkgs).

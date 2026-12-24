@@ -21,6 +21,7 @@ The site publishes an [`llms.txt`](https://llmstxt.org/) index at [`/kixetpi/llm
 | [`_llms-txt/agent-essentials.txt`](/kixetpi/_llms-txt/agent-essentials.txt) | Overview, this companion, conventions and command effects, limits, versions, and the walkthrough record. | Orienting before any task. |
 | [`_llms-txt/stage-guides.txt`](/kixetpi/_llms-txt/stage-guides.txt) | Stages 1–4 in order. | Proposing or executing a step. |
 | [`_llms-txt/explanation.txt`](/kixetpi/_llms-txt/explanation.txt) | Why the project adapts rather than converts, and the limits of its claims. | Explaining a constraint to the operator. |
+| [`_llms-txt/raspberry-pi-os-vm-trial.txt`](/kixetpi/_llms-txt/raspberry-pi-os-vm-trial.txt) | Results of the four stages on the real Lite image in QEMU, and the test setup. | Checking what has been tried, or repeating the trial. |
 | [`_llms-txt/vm-command-test-run.txt`](/kixetpi/_llms-txt/vm-command-test-run.txt) | The Debian VM preflight and its recorded trials. | Only for VM command testing. |
 | [`llms-small.txt`](/kixetpi/llms-small.txt) / [`llms-full.txt`](/kixetpi/llms-full.txt) | Every page except the VM test run, or every page. | A single-file load when context allows. |
 
@@ -102,11 +103,27 @@ Retain a working SSH session separately from fresh-login tests. Do not assume an
 Use [Conventions and command effects](/kixetpi/reference/conventions/#command-effects) to classify each command as inspection or mutation, and to find the stage section and manual it belongs to. That table is shared with human operators; read the linked guide section before using any listed command. These agent-specific traps apply on top of it:
 
 - An inactive or absent unit can make `systemctl is-active` or `is-enabled` return nonzero. Inspect the printed state; do not start a unit to obtain exit code zero.
-- A simulation (`apt-get -s`), a dry run (`ufw --dry-run enable`, `nix build --dry-run`), or a syntax check (`visudo -c`, `sshd -t`) is not the real operation and does not prove access or reachability.
+- A simulation (`apt-get -s`), a dry run (`nix build --dry-run`), or a syntax check (`visudo -c`, `sshd -t`) is not the real operation and does not prove access or reachability.
+- Never run `ufw --dry-run enable`. On Trixie it writes `ENABLED=yes`, so the firewall starts at the next boot; see [stage 3 §3](/kixetpi/guides/kicksecure/#3-add-a-firewall-for-a-simple-headless-pi).
 - `curl ... | sh` collapses download, review, and installation into one step. Keep them separate as stage 4 shows.
 - "Inspection" describes the intended configuration effect, not zero I/O: `sudo` can prompt or log access, and diagnostic output can contain private addresses.
 
 For an unlisted option, use the reference following its code block or the installed manual. If you cannot explain its target, effect, expected result, and recovery limit, do not run it yet.
+
+## Known traps when an agent runs the commands
+
+These came up in the [Raspberry Pi OS VM trial](/kixetpi/reference/pi-os-vm-trial/). Each one makes a remote command mislead you, even though a person at a terminal might not notice.
+
+| Situation | What happens | What to do |
+| --- | --- | --- |
+| Checking that sudo asks for a password | Raspberry Pi OS shares one sudo login across sessions, so `sudo -v` or `sudo -n true` can succeed in a new SSH session. | Run `sudo -k` first. Never report "password required" from a check without it. |
+| Running `ssh PI 'bash -lc "nix ..."'` | `nix: command not found`, although Nix works. The outer shell marks Nix as already loaded, then the login shell resets `PATH`. | Run `ssh PI 'nix ...'` directly, or use a real interactive login. Do not reinstall Nix. |
+| Running `sudo nix-channel` or another Nix command with sudo | `command not found`, because sudo uses its own fixed `PATH`. | The guides never need this. Run Nix commands as the user. |
+| `cloud-init status` in a script | A healthy setup can return exit status 2 with `degraded done`. | Read the message, as [stage 1 §4](/kixetpi/guides/raspberry-pi-os/#check-the-first-login) explains. |
+| `ufw enable` over SSH without a terminal | It prints `Aborted`, changes nothing, and returns 0. | Hand this step to the operator at the local console, as the guide requires. Check `sudo ufw status verbose`. |
+| `sudoedit`, `visudo`, `raspi-config`, `./install --daemon` | They need a terminal. The Nix installer asks four yes/no questions and then for Enter. | Use a persistent terminal or hand the step to the operator. |
+| APT soon after boot | The system's own daily job can hold the lock. | Wait for it. Do not delete lock files or start a second APT command. |
+| A client timeout during a long command | The command often keeps running on the Pi. | Check for the process and its result before you retry anything. |
 
 ## Work one decision at a time
 
@@ -123,6 +140,8 @@ For example, an inactive `bluetooth.service` is not a failed reduction needing r
 Likewise, an inactive firewall service does not establish that the ruleset is empty. Follow the firewall inspection section. Existing container/VPN rules or missing console recovery mean the fresh-UFW example cannot proceed; `ufw reset` is not a way to satisfy its preconditions.
 
 ## Run VM preflight jobs
+
+Two kinds of virtual machine have been used. The [Raspberry Pi OS VM trial](/kixetpi/reference/pi-os-vm-trial/) runs the real Lite image in QEMU on Linux, including the Pi kernel, and is the closer match to a Pi. The rest of this section covers the older Lima setup on a Mac, which uses generic Debian.
 
 For a command-compatibility trial rather than live Pi administration, use the separate [VM command test run](/kixetpi/reference/vm-test-run/). Its guest is disposable Debian ARM64 under Lima. Obtain authorization for the named VM and its mutations; permission to edit documentation does not authorize starting it. VM fixtures and recovery substitutions do not satisfy the Pi walkthrough's prerequisites.
 

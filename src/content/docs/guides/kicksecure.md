@@ -96,7 +96,7 @@ cat /etc/sudoers /etc/sudoers.d/*
 
 Copy the output into your walkthrough record. A passwordless grant looks like `YOUR_USER ALL=(ALL) NOPASSWD: ALL`, sometimes written `NOPASSWD:ALL`. Then use **one** of these approaches, not both:
 
-- **Simpler: `raspi-config`.** In the root shell, run `raspi-config` and choose **System Options** → **S10 Admin Password**. This is Raspberry Pi's supported switch. It deletes the three files named above outright, which is why you recorded them first.
+- **Simpler: `raspi-config`.** In the root shell, run `raspi-config` and choose **System Options** → **S10 Admin Password**. Select **Yes** to enable the password, then check that the next message says `The admin password is enabled`. Do not just press Enter: the button selected first reflects the current state, so on a passwordless system it is **No**, which keeps sudo passwordless. This is Raspberry Pi's supported switch. It deletes the three files named above outright, which is why you recorded them first.
 - **Targeted: edit only the grant.** This leaves every other rule untouched:
   1. Run `visudo -f PATH`, replacing `PATH` with the file that contains the `NOPASSWD` grant. Use plain `visudo` if the grant is in `/etc/sudoers` itself.
   2. Change only `NOPASSWD` to `PASSWD` in that grant, for example to `YOUR_USER ALL=(ALL) PASSWD: ALL`. Do not remove administrative access or delete other lines.
@@ -117,7 +117,7 @@ sudo /usr/bin/id -u
 
 Confirm that sudo prompts for your password and the command prints `0`. If the command succeeds without a prompt, another rule may still allow passwordless access. Inspect the other matching rules. If authentication or access fails, restore the original grant with `visudo` in the retained root shell. Only then leave the root shell with `exit`.
 
-**Reference:** [Debian visudo(8)](https://manpages.debian.org/trixie/sudo/visudo.8.en.html), [sudoers(5) rule order and PASSWD tags](https://manpages.debian.org/trixie/sudo/sudoers.5.en.html),.
+**Reference:** [Debian visudo(8)](https://manpages.debian.org/trixie/sudo/visudo.8.en.html), [sudoers(5) rule order and PASSWD tags](https://manpages.debian.org/trixie/sudo/sudoers.5.en.html).
 
 For a network-facing application, use its package's dedicated service account rather than your administrator account. This page does not define a safe environment for arbitrary hostile software.
 
@@ -131,7 +131,7 @@ From a second terminal on your administration computer, replace the example user
 ssh -S none -i ~/.ssh/kixetpi_ed25519 -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no YOUR_USER@YOUR_PI
 ```
 
-The `-S none` option disables connection sharing. Without it, SSH could reuse a connection that is already open, and you would not be testing a fresh login. Inside this new session, run `sudo -v`. Do not continue unless both login and administrative access work. A key passphrase prompt is local to the private key and is different from an SSH account-password prompt.
+The `-S none` option disables connection sharing. Without it, SSH could reuse a connection that is already open, and you would not be testing a fresh login. Inside this new session, run `sudo -k`, then `sudo -v`, and check that it asks for your password. Without `sudo -k`, Raspberry Pi OS can reuse a sudo login from another session and skip the question. Do not continue unless both login and administrative access work. A key passphrase prompt is local to the private key and is different from an SSH account-password prompt.
 
 **Reference:** [Raspberry Pi SSH key setup](https://www.raspberrypi.com/documentation/computers/remote-access.html#configure-ssh-without-a-password) and [Debian ssh(1)](https://manpages.debian.org/trixie/openssh-client/ssh.1.en.html).
 
@@ -203,13 +203,13 @@ systemctl status ssh --no-pager
 
 **Reference:** [Debian systemctl(1) reload and status](https://manpages.debian.org/trixie/systemd/systemctl.1.en.html).
 
-Repeat the exact key-only command above, including `-S none`, to open a new connection, and run `sudo -v` again. Also verify that password-only SSH is refused from your administration computer:
+Repeat the exact key-only command above, including `-S none`, to open a new connection, and run `sudo -k` and `sudo -v` again. Also verify that password-only SSH is refused from your administration computer:
 
 ```sh title="Administration computer: expect permission denied"
 ssh -S none -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive YOUR_USER@YOUR_PI
 ```
 
-If it still accepts an account password, the effective policy is not what this guide expects. Investigate includes and conditional rules before continuing.
+Expect `Permission denied (publickey)`. If Imager was given only public-key authentication, it already disabled SSH passwords in `50-cloud-init.conf`, so this test may also have been refused before your change. If it still accepts an account password, the effective policy is not what this guide expects. Investigate includes and conditional rules before continuing.
 
 **Reference:** [Debian ssh(1) authentication and connection-sharing options](https://manpages.debian.org/trixie/openssh-client/ssh.1.en.html).
 
@@ -271,17 +271,20 @@ sudo ufw default allow outgoing
 sudo ufw allow 22/tcp
 sudo ufw logging low
 sudo ufw show added
-sudo ufw --dry-run enable
 ```
+
+:::danger[Do not use `ufw --dry-run enable`]
+In the version Debian Trixie ships (0.36.2-9), this "dry run" is not harmless. It writes `ENABLED=yes` to `/etc/ufw/ufw.conf` and prints `Firewall is active and enabled on system startup`, although `ufw status` still says `inactive`. The firewall then starts at the next boot without your confirmation. Rule changes made in between can fail with `ERROR: problem running` and save only the IPv4 half. If you already ran it, run `sudo ufw disable`, then confirm that `grep ENABLED /etc/ufw/ufw.conf` prints `ENABLED=no`.
+:::
 
 The SSH exception permits any source that can reach the Pi, on IPv4 and IPv6. It is not a LAN-only rule. Keep router port-forwarding disabled and check the router's IPv6 exposure policy. Restricting SSH to a known management address or subnet is a useful later change, but it needs a stable address and separate lockout testing.
 
 UFW also allows replies to connections the Pi started, and selected network functions: DHCP (automatic address assignment), ICMP (ping and network error messages), and local service discovery. "Deny incoming" does not mean every packet except SSH is rejected. Review `sudo ufw show raw` after activation for the complete rules; `ufw status` shows only part of the policy. Do not remove IPv6 neighbor discovery (how IPv6 devices find each other on the local network) or other default network rules blindly.
 
-**Reference:** [Debian ufw(8) rules, dry-run, default exceptions, and reports](https://manpages.debian.org/trixie/ufw/ufw.8.en.html).
+**Reference:** [Debian ufw(8) rules, default exceptions, and reports](https://manpages.debian.org/trixie/ufw/ufw.8.en.html).
 
 :::caution[Enabling UFW can drop SSH]
-Use the local console, not a remotely pasted command sequence. Do not use `--force`. If a new SSH login fails, run `sudo ufw disable` **at the console**; this unloads UFW and disables it at boot while leaving the staged rules for inspection. A dry run cannot prove network reachability.
+Use the local console, not a remotely pasted command sequence. Do not use `--force`. If a new SSH login fails, run `sudo ufw disable` **at the console**; this unloads UFW and disables it at boot while leaving the staged rules for inspection.
 :::
 
 Only with the SSH exception staged and recovery access ready, enable from the local console:
@@ -293,6 +296,8 @@ sudo ufw show raw
 ```
 
 **Reference:** [Debian ufw(8) remote-management warning, enable, status, and raw rules](https://manpages.debian.org/trixie/ufw/ufw.8.en.html).
+
+`ufw status verbose` should list `22/tcp` twice, the second time marked `(v6)`. If the IPv6 line is missing, run `sudo ufw allow 22/tcp` again.
 
 From the administration computer, establish a new key-only SSH connection immediately, test the workload, and confirm that `sudo apt update` and name resolution still work. Check IPv4 and IPv6 access separately if both are used.
 
@@ -316,11 +321,11 @@ Inspect the Pi. The file may be absent if the kernel security filesystem is unav
 cat /sys/kernel/security/lsm
 ```
 
-This prints a comma-separated list of active Linux security modules (LSMs), the kernel features that enforce access rules, such as AppArmor. Raspberry Pi's 64-bit kernel configurations build AppArmor in but do not turn it on by default, so `apparmor` may well be missing unless the kernel command line (the boot parameters in `/boot/firmware/cmdline.txt`) enables it. That inference comes from the kernel sources, not a hardware test; record what your Pi actually reports.
+This prints a comma-separated list of active Linux security modules (LSMs), the kernel features that enforce access rules, such as AppArmor. Raspberry Pi's 64-bit kernel configurations build AppArmor in but do not turn it on by default, so `apparmor` is missing unless the kernel command line (the boot parameters in `/boot/firmware/cmdline.txt`) enables it. The stock 6.18 kernel, started in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/), printed only `capability`. Record what your Pi actually reports.
 
 **Reference:** [Linux security module list](https://docs.kernel.org/admin-guide/LSM/index.html), [AppArmor enablement](https://www.kernel.org/doc/html/latest/admin-guide/LSM/apparmor.html), and Raspberry Pi's [BCM2711](https://github.com/raspberrypi/linux/blob/rpi-6.18.y/arch/arm64/configs/bcm2711_defconfig) and [BCM2712](https://github.com/raspberrypi/linux/blob/rpi-6.18.y/arch/arm64/configs/bcm2712_defconfig) kernel configurations.
 
-If AppArmor's tools are installed, also run:
+If AppArmor's tools are installed, also run the next command. With AppArmor off, it prints `apparmor module is loaded` and `apparmor filesystem is not mounted` and returns a nonzero status. "Loaded" there does not mean that anything is protected:
 
 ```sh title="Pi: inspect loaded AppArmor policy"
 sudo aa-status
@@ -417,7 +422,7 @@ You can stop here and keep an APT-only system. If the hardware has enough resour
 
 ## Sources and review status
 
-Reviewed on 22 November 2026 (previously 28 September 2026), including Raspberry Pi's April 2026 change to password-required sudo. No claim here establishes Kicksecure equivalence or tested Pi support. If a local manual is missing, use the [Debian manual index](https://manpages.debian.org/trixie/index.html).
+Reviewed on 22 November 2026 (previously 28 September 2026), including Raspberry Pi's April 2026 change to password-required sudo. No claim here establishes Kicksecure equivalence or tested Pi support. On 24 December 2026 these steps, including a lockout and its recovery, were run in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/) with the stock Pi kernel. A test service stood in for the application, and the `unattended-upgrades` check was skipped because Lite does not install it; that run found the `ufw --dry-run`, `raspi-config`, and shared sudo login behavior described above. If a local manual is missing, use the [Debian manual index](https://manpages.debian.org/trixie/index.html).
 
 - [Kicksecure on Raspberry Pi](https://www.kicksecure.com/wiki/Raspberry_Pi), [ARM64 status](https://www.kicksecure.com/wiki/ARM64), and [Debian conversion](https://www.kicksecure.com/wiki/Debian).
 - [Kicksecure security-misc](https://www.kicksecure.com/wiki/Security-misc) and [bootloader-related packages](https://www.kicksecure.com/wiki/Dev/boot#Bootloader-related_Kicksecure_and_Whonix_packages).

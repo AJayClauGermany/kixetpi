@@ -31,7 +31,7 @@ The documentation is organized by what you are trying to do. The stage guides ar
 | **Do** the setup on a test Pi | **Build your system** (stages 1–4) | Flash Lite, trial a service stop, enable UFW, activate Home Manager. |
 | **Understand** why a step exists or what it can achieve | **Understand the approach** | [Why adapt instead of convert](/kixetpi/explanation/adapt-not-convert/), [Security, performance, and recovery limits](/kixetpi/explanation/limits/). |
 | **Look up** a command, placeholder, template, or version | **Reference** | [Conventions and command effects](/kixetpi/reference/conventions/), [Walkthrough record](/kixetpi/reference/walkthrough-record/), [Versions and sources](/kixetpi/reference/versions/). |
-| **Test** commands or work **with an AI agent** | **Agents and testing** | [Assisting with an AI agent](/kixetpi/reference/agent-assistance/), [VM command test run](/kixetpi/reference/vm-test-run/). |
+| **Test** commands or work **with an AI agent** | **Agents and testing** | [Assisting with an AI agent](/kixetpi/reference/agent-assistance/), [Raspberry Pi OS VM trial](/kixetpi/reference/pi-os-vm-trial/), [VM command test run](/kixetpi/reference/vm-test-run/). |
 
 ## Before you start
 
@@ -67,6 +67,6 @@ Before a hardware walkthrough, the [VM command test run](/kixetpi/reference/vm-t
 
 ## Status
 
-Every stage is currently **not tested** on hardware. Upstream documentation supports the individual mechanisms, not this combined setup. Each guide ends with a **Sources and review status** section, and [Versions and sources](/kixetpi/reference/versions/) lists every pinned release and when it was last checked.
+Every stage is currently **not tested** on hardware. All four were run on the real Lite image in an emulator on 24 December 2026; the [Raspberry Pi OS VM trial](/kixetpi/reference/pi-os-vm-trial/) lists what passed, what was adapted, and what an emulator cannot show. Upstream documentation supports the individual mechanisms, not this combined setup. Each guide ends with a **Sources and review status** section, and [Versions and sources](/kixetpi/reference/versions/) lists every pinned release and when it was last checked.
 
 Start with [Raspberry Pi OS Lite](/kixetpi/guides/raspberry-pi-os/).

@@ -27,7 +27,7 @@ This is a proposed procedure for a separate test Pi. We have not tested the full
 
 ## 1. Choose the hardware and image
 
-The initial target is Raspberry Pi OS Lite based on Debian 13, Trixie. The newest Lite image when this page was reviewed was released on 6 October 2026. Use the current Trixie Lite image that Raspberry Pi Imager offers when you run the guide.
+The initial target is Raspberry Pi OS Lite based on Debian 13, Trixie. The newest Lite image when this page was reviewed was released on 24 December 2026. Use the current Trixie Lite image that Raspberry Pi Imager offers when you run the guide.
 
 Do not choose an image labelled **Raspberry Pi OS (Legacy)**: that is the previous release, Bookworm. If you already have an older installation, start from a fresh image rather than editing the release names in its APT source files.
 
@@ -141,7 +141,15 @@ ssh -S none -i ~/.ssh/kixetpi_ed25519 YOUR_USER@YOUR_PI
 
 ### Check the first login
 
-In the SSH session, check the account, network, clock, and administrator access:
+SSH can accept your login before first-boot setup has finished, so settings such as the time zone may still be wrong. In the SSH session, wait for setup to end:
+
+```sh title="Pi: wait for first-boot setup to finish"
+cloud-init status --wait
+```
+
+Expect `status: done`. On the images tested in a virtual machine, a healthy setup also returned exit status 2, and `cloud-init status --long` reported `degraded done` with one warning, `Could not find module named cc_netplan_nm_patch`. That warning alone is not a failure. Investigate `status: error` or any other message.
+
+Then check the account, network, clock, and administrator access:
 
 ```sh title="Pi: check the first login"
 whoami
@@ -149,6 +157,7 @@ hostnamectl
 ip -br address
 ip route
 timedatectl status
+sudo -k
 sudo -v
 ```
 
@@ -159,9 +168,22 @@ What to expect:
 - `ip -br address` lists network interfaces. Your Ethernet (usually `eth0`) or Wi-Fi (usually `wlan0`) interface should be `UP` with an address on your network. `lo` is the loopback interface, which only the Pi itself uses.
 - `ip route` includes a line starting `default via` followed by your router's address.
 - `timedatectl status` shows `System clock synchronized: yes` and your time zone. Synchronization can take a minute after boot.
-- `sudo -v` asks for your account password and prints nothing on success.
+- `sudo -k` forgets any earlier sudo login, so `sudo -v` must ask for your account password. It prints nothing on success. Raspberry Pi OS shares one sudo login across all your sessions (`timestamp_type=global`), so without `sudo -k` a recent login at the console can hide a password problem.
 
 If your hostname, user, key, or Wi-Fi settings did not apply, run `cloud-init status --long` at the console and compare it with `/boot/firmware/user-data`; do not hand-edit the first-boot files on a running system. Correct a wrong clock, missing network route, or failed sudo access before continuing. Keep time synchronization enabled because package verification, secure (TLS) web connections, and log timestamps depend on a correct clock. If SSH fails, use the console to check the username, address, and `systemctl status ssh`; do not weaken authentication to guess at a fix.
+
+### Protect the first-boot files
+
+The `user-data` file on the boot partition contains the hash of your account password, and `network-config` contains any Wi-Fi credentials you gave Imager. Every local account and service can read both files, and so can anyone who holds the card. A hash can be attacked offline, which is one more reason to choose a strong password.
+
+Only after key login, console login, and sudo all work, you can delete the password line. This is the one first-boot edit in this guide:
+
+```sh title="Pi: optionally remove the password hash from the boot partition"
+sudo sed -i '/^ *passwd:/d' /boot/firmware/user-data
+grep -nE '^ *passwd:' /boot/firmware/user-data
+```
+
+The second command should print nothing. Your password keeps working because Linux stores its own copy, readable only by root. In the [virtual-machine trial](/kixetpi/reference/pi-os-vm-trial/), console login, SSH, and sudo still worked after this edit and a reboot. Leave the other lines and `meta-data` alone: changing the `instance-id` can make first-boot setup run again. Removing Wi-Fi credentials from `network-config` has not been tested, so this guide does not suggest it.
 
 ## 5. Confirm the release and update normally
 
@@ -195,7 +217,7 @@ Refresh the package list before reviewing the upgrade:
 sudo apt update
 ```
 
-This refreshes package metadata; it does not upgrade installed packages. Resolve any signature, repository, clock, or network errors before continuing. Do not disable signature checks or change distributions to work around an error.
+This refreshes package metadata; it does not upgrade installed packages. If APT reports that it could not get a lock, the system's own daily APT job is probably running, which is common shortly after boot. Wait for it to finish and try again; do not delete lock files. Resolve any signature, repository, clock, or network errors before continuing. Do not disable signature checks or change distributions to work around an error.
 
 ```sh title="Pi: review the upgrade before applying it"
 apt list --upgradable
@@ -240,7 +262,7 @@ systemd-analyze
 systemctl --failed
 ```
 
-The current image normally mounts boot files at `/boot/firmware`. If that path is absent, record the actual mount layout and investigate the image version rather than creating the directory. A missing swap device is an observation, not a command to add one immediately.
+The current image normally mounts boot files at `/boot/firmware`. If that path is absent, record the actual mount layout and investigate the image version rather than creating the directory. A missing swap device is an observation, not a command to add one immediately. If `systemd-analyze` reports `Bootup is not yet finished`, wait a minute and repeat it.
 
 ### Services, logs, and packages
 
@@ -288,7 +310,7 @@ Keep the known-good card or a restore-tested full-card backup after these checks
 
 ## Sources and review status
 
-Content and primary installation/update sources reviewed on 22 November 2026, against the 6 October 2026 Lite image, Raspberry Pi Imager 2.0.12, and the Raspberry Pi documentation source as of 18 November 2026 (previously reviewed on 28 September 2026). The published raspberrypi.com pages refuse some automated clients; their AsciiDoc sources were checked instead. Upstream documents the individual operations; the combined KixetPi walkthrough remains untested. Installed manual pages describe the diagnostic commands for your actual package versions; Debian's [manual index](https://manpages.debian.org/trixie/index.html) is an online alternative.
+Content and primary installation/update sources reviewed on 22 November 2026, against the 6 October 2026 Lite image, Raspberry Pi Imager 2.0.12, and the Raspberry Pi documentation source as of 18 November 2026 (previously reviewed on 28 September 2026). On 24 December 2026 this stage's Pi-side commands were run on the 24 December 2026 Lite image in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/); the first-boot wait, sudo, and password-hash notes come from that trial. The published raspberrypi.com pages refuse some automated clients; their AsciiDoc sources were checked instead. Upstream documents the individual operations; the combined KixetPi walkthrough remains untested. Installed manual pages describe the diagnostic commands for your actual package versions; Debian's [manual index](https://manpages.debian.org/trixie/index.html) is an online alternative.
 
 - [Official Raspberry Pi OS images](https://www.raspberrypi.com/software/operating-systems/).
 - [Raspberry Pi installation and first boot](https://www.raspberrypi.com/documentation/computers/getting-started.html).

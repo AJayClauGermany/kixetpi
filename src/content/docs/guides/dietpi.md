@@ -325,12 +325,12 @@ Then record the swap manager's configuration without changing it. Some of these 
 
 ```sh title="Pi: inspect the rpi-swap configuration"
 cat /etc/rpi/swap.conf
-ls -l /etc/rpi/swap.conf.d/
+ls /etc/rpi/swap.conf.d/
 systemctl list-timers rpi-zram-writeback.timer --no-pager
 ls -l /var/swap
 ```
 
-**Reference:** [rpi-swap `swap.conf(5)`](https://github.com/raspberrypi/rpi-swap/blob/dc2c7aa4465a66401ecbf9996b08aec3ab5a15ae/man/man5/swap.conf.5), also installed on the Pi as `man swap.conf`. It documents the default behavior and size limits, and drop-ins in `/etc/rpi/swap.conf.d/`.
+**Reference:** [rpi-swap `swap.conf(5)`](https://github.com/raspberrypi/rpi-swap/blob/dc2c7aa4465a66401ecbf9996b08aec3ab5a15ae/man/man5/swap.conf.5), also installed on the Pi as `man swap.conf`. It documents the default behavior and size limits, and drop-ins in `/etc/rpi/swap.conf.d/`. That directory does not exist until someone adds a drop-in, so "No such file or directory" is the normal result on a fresh image.
 
 Empty `zramctl` output can mean no zram devices exist. In `vmstat`, ignore the first row when comparing current activity; it summarizes time since boot. Look for sustained swap traffic, poor response times, or out-of-memory messages during the workload.
 
@@ -377,7 +377,7 @@ If checks pass, record the result and make a new full-card backup. Continue to [
 
 ## Sources and review status
 
-Reviewed on 22 November 2026 (previously 28 September 2026), including the `rpi-swap` behavior of current Trixie Lite images. The procedures above are an untested adaptation, not a DietPi-supported installation method.
+Reviewed on 22 November 2026 (previously 28 September 2026), including the `rpi-swap` behavior of current Trixie Lite images. The procedures above are a hardware-untested adaptation, not a DietPi-supported installation method. The service, package, journal, and swap steps were run in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/) on 24 December 2026.
 
 - [DietPi installation and conversion warning](https://dietpi.com/docs/hardware/#make-your-own-distribution).
 - [DietPi-Services](https://dietpi.com/docs/dietpi_tools/system_configuration/#dietpi-services).
