@@ -33,6 +33,7 @@ The site follows the [Diátaxis](https://diataxis.fr/) framework loosely: the fo
 | `reference/walkthrough-record.md` | Reference | Hardware walkthrough template and status values. |
 | `reference/versions.md` | Reference | Pinned upstream versions, review dates, and how to re-check them. |
 | [`reference/agent-assistance.md`](src/content/docs/reference/agent-assistance.md) | How-to (agents) | Agent reading path, decision gates, and resumable handoff. |
+| `reference/pi-os-vm-trial.md` | Test log and how-to | Results of the four stages on the real Lite image in QEMU, and how to repeat the setup. |
 | `reference/vm-test-run.md` | How-to and test log | Debian ARM64 VM command preflight and its recorded trials. |
 
 The build also emits [`llms.txt`](https://llmstxt.org/) files for AI agents through the [`starlight-llms-txt`](https://github.com/delucis/starlight-llms-txt) plugin: `/llms.txt` (entry point pointing to the agent companion), `/llms-full.txt`, `/llms-small.txt` (without the VM test run), and topic bundles under `/_llms-txt/`. Their summary, agent rules, and bundle contents are configured in `astro.config.mjs`.
@@ -62,7 +63,7 @@ Keep source links next to the relevant guidance, distinguish upstream facts from
 
 ## GitHub Pages
 
-The site is configured for <https://surajssingh.github.io/kixetpi/>. In the repository's **Settings > Pages > Build and deployment**, select **GitHub Actions** as the source (a one-time setup).
+The site is configured for <https://ajayclaugermany.github.io/kixetpi/>. In the repository's **Settings > Pages > Build and deployment**, select **GitHub Actions** as the source (a one-time setup).
 
 The workflow in `.github/workflows/deploy.yml` builds and publishes on every push to `main`, and can also be run manually from the Actions tab. It uses Astro's official Pages action with Deno 2.9.5, the existing `deno.lock`, and `deno task build`, then deploys the generated artifact with GitHub's official Pages action. No deployment branch or personal access token is needed.
 

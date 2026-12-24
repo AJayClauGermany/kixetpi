@@ -68,6 +68,7 @@ Other checks have narrower meanings:
 
 - A **website build** checks that the documentation renders. It tests none of the Pi commands.
 - The [VM command test run](/kixetpi/reference/vm-test-run/) checks Debian ARM64 command behavior. It does not validate Raspberry Pi hardware, firmware, networking, or physical recovery.
+- The [Raspberry Pi OS VM trial](/kixetpi/reference/pi-os-vm-trial/) ran the real Lite image in an emulator. It checks commands, first-boot setup, and recovery steps on Raspberry Pi OS, but not real hardware, Wi-Fi, power, speed, or card behavior.
 - **Upstream documentation** supports individual mechanisms, not this combined setup.
 
 Record results with the [walkthrough record](/kixetpi/reference/walkthrough-record/).

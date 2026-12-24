@@ -6,7 +6,7 @@ description: Keep restorable copies of the system files on the same card, so a b
 A save point is a copy of the Pi's system files kept on the same card. If a later change goes wrong, you put a save point back and reboot instead of re-flashing and repeating the setup. This page is optional: the four stages work without it.
 
 :::caution[Untested, and not a backup]
-The script below has not run on a Raspberry Pi. Save points live on the card they protect, so a failed, corrupted, or lost card takes them with it. Keep the known-good card and the full-card backup from [stage 1](/kixetpi/guides/raspberry-pi-os/#2-prepare-recovery-before-first-boot).
+The script below has not run on a Raspberry Pi. Its create, list, restore, and delete commands, including the restore of a card that no longer boots, passed in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/) running Raspberry Pi OS Lite. Save points live on the card they protect, so a failed, corrupted, or lost card takes them with it. Keep the known-good card and the full-card backup from [stage 1](/kixetpi/guides/raspberry-pi-os/#2-prepare-recovery-before-first-boot).
 :::
 
 ## At a glance
@@ -274,7 +274,7 @@ sudo reboot
 
 A restore returns package state to the save point's date, so review pending updates again afterward. Restoring `before-nix` leaves `/nix` on the card; follow [Remove Nix itself](/kixetpi/guides/nix/#remove-nix-itself) for the rest.
 
-Delete save points you no longer need. Old ones hold outdated copies of programs and of `/etc`, and they use space:
+Delete save points you no longer need. Old ones hold outdated copies of programs and of `/etc`, and they use space. Because save points share unchanged files, deleting one frees only what no other save point still uses, which can be almost nothing until you delete the others too:
 
 ```sh title="Pi: delete a save point"
 sudo savepoint delete SAVE_POINT_NAME
@@ -294,7 +294,7 @@ Choose the first row that matches:
 ### Restore when the Pi does not boot
 
 1. Shut down, swap in the known-good card, and boot it.
-2. Put the failed card in a USB card reader and connect it to the Pi **after** it has booted.
+2. Put the failed card in a USB card reader and connect it to the Pi **after** it has booted. If one card was cloned from the other, both have the same partition IDs, and starting with both connected could boot the wrong one.
 3. Identify the failed card's two partitions. They normally appear as `/dev/sda1` (small, `vfat`) and `/dev/sda2` (large, `ext4`); the card you booted from is `mmcblk0`.
 
 ```sh title="Pi (known-good card): identify and mount the failed card"
@@ -339,7 +339,7 @@ Continue to [DietPi-inspired reduction](/kixetpi/guides/dietpi/).
 
 ## Sources and review status
 
-Drafted on 23 November 2026. The script was exercised only against a scratch directory tree on a development machine (`dash`, rsync 3.2.7): create, list, restore, delete, an incomplete save point, and a mounted filesystem inside the tree. It has not run on Raspberry Pi OS or against a live root filesystem, and neither restore path is tested on hardware.
+Drafted on 23 November 2026. The script was exercised only against a scratch directory tree on a development machine (`dash`, rsync 3.2.7): create, list, restore, delete, an incomplete save point, and a mounted filesystem inside the tree. On 24 December 2026 it ran against a live Raspberry Pi OS Lite root filesystem in a [virtual machine](/kixetpi/reference/pi-os-vm-trial/): the first save point took 2.2 GB, a second took 23 MB, and both the running-system restore and the `--target` restore of an unbootable card worked. Neither restore path is tested on hardware.
 
 - [Debian Trixie rsync manual](https://manpages.debian.org/trixie/rsync/rsync.1.en.html). Trixie ships a newer rsync than the one used for the scratch test.
 - `rsync` is in the Lite package list of [`pi-gen`](https://github.com/RPi-Distro/pi-gen/blob/master/stage2/01-sys-tweaks/00-packages), the tool that builds Raspberry Pi OS.
